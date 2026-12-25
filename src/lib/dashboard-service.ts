@@ -2,7 +2,6 @@ import {
   CACHE_TTL_MS,
   DRIVE_FOLDER_ID,
   DRIVE_FOLDER_URL,
-  MAX_HISTORY_FILES,
   SPREADSHEET_URL,
 } from './config';
 import { downloadDriveFile, listDriveExcelFiles } from './drive';
@@ -17,7 +16,6 @@ import type {
   DashboardPayload,
   DriveFileEntry,
   KecamatanStat,
-  SnapshotSummary,
 } from './types';
 
 interface MetadataCache {
@@ -80,7 +78,6 @@ async function getMetadata(forceRefresh: boolean): Promise<MetadataCache> {
     );
   }
 
-  // Note: If Eligible data refreshed, invalidate parsed file cache so kecamatan matching is always fresh
   if (forceRefresh) {
     parsedFileCache.clear();
   }
@@ -115,84 +112,19 @@ async function getParsedFile(
   return parsed;
 }
 
-async function parseFilesWithConcurrency(
-  files: DriveFileEntry[],
-  eligible: EligibleData,
-  forceRefresh: boolean,
-  concurrency = 5
-): Promise<ParsedFileResult[]> {
-  const results: ParsedFileResult[] = [];
-  for (let i = 0; i < files.length; i += concurrency) {
-    const batch = files.slice(i, i + concurrency);
-    const settled = await Promise.allSettled(
-      batch.map((f) => getParsedFile(f, eligible, forceRefresh))
-    );
-    for (const item of settled) {
-      if (item.status === 'fulfilled') {
-        results.push(item.value);
-      }
-    }
-  }
-  return results;
-}
-
 export async function getDashboardData(options?: {
-  fileId?: string;
   forceRefresh?: boolean;
 }): Promise<DashboardPayload> {
   const forceRefresh = Boolean(options?.forceRefresh);
-  const requestedFileId = options?.fileId?.trim() || undefined;
 
   const { files, eligible, kuota } = await getMetadata(forceRefresh);
 
-  // Build history from newest MAX_HISTORY_FILES files
-  const historyFiles = files.slice(0, MAX_HISTORY_FILES);
-  const targetFile =
-    (requestedFileId && files.find((f) => f.id === requestedFileId)) || files[0];
-  const isLatestSnapshot = targetFile.id === files[0].id;
+  const latestFile = files[0];
+  const isLatestSnapshot = true;
 
-  // Ensure target file is always parsed even if outside top MAX_HISTORY_FILES
-  const historyParsed = await parseFilesWithConcurrency(
-    historyFiles,
-    eligible,
-    forceRefresh
-  );
-
-  if (historyParsed.length === 0) {
-    throw new Error(
-      'Gagal memproses file Excel dari folder Google Drive. Periksa format file sumber.'
-    );
-  }
-
-  let activeParsed = historyParsed.find((p) => p.summary.fileId === targetFile.id);
-  if (!activeParsed) {
-    activeParsed = await getParsedFile(targetFile, eligible, forceRefresh);
-  }
-
-  // Sort history newest first by actual parsed updatedAtIso
-  const sortedHistoryRaw = [...historyParsed]
-    .map((p) => ({ ...p.summary }))
-    .sort((a, b) => Date.parse(b.updatedAtIso) - Date.parse(a.updatedAtIso));
-
-  // Compute deltas against immediately older snapshot
-  const history: SnapshotSummary[] = sortedHistoryRaw.map((snap, idx) => {
-    const prev = sortedHistoryRaw[idx + 1];
-    if (!prev) return snap;
-    return {
-      ...snap,
-      delta: {
-        terkirim: snap.undanganTerkirim - prev.undanganTerkirim,
-        diterima: snap.diterima - prev.diterima,
-        menunggu: snap.menunggu - prev.menunggu,
-        ditolak: snap.ditolak - prev.ditolak,
-      },
-    };
-  });
-
-  const activeSummaryFromHistory = history.find(
-    (h) => h.fileId === activeParsed.summary.fileId
-  );
-  const activeSummary = activeSummaryFromHistory || activeParsed.summary;
+  // Always download & parse only the latest Excel file from Drive
+  const activeParsed = await getParsedFile(latestFile, eligible, forceRefresh);
+  const activeSummary = activeParsed.summary;
 
   // Build per-kecamatan statistics anchored on Kuota Kecamatan (12 kecamatans)
   const statMap = new Map<string, KecamatanStat>();
@@ -294,7 +226,7 @@ export async function getDashboardData(options?: {
     activeSnapshot: activeSummary,
     summary: activeSummary,
     kecamatanStats,
-    history,
+    history: [],
     records: activeParsed.records,
     cancelledRecords: activeParsed.cancelledRecords,
     filterOptions: {

@@ -7,11 +7,9 @@ export const maxDuration = 30;
 
 export async function GET(request: NextRequest) {
   try {
-    const searchParams = request.nextUrl.searchParams;
-    const fileId = searchParams.get('fileId') || undefined;
-    const forceRefresh = searchParams.get('refresh') === '1';
+    const forceRefresh = request.nextUrl.searchParams.get('refresh') === '1';
 
-    const payload = await getDashboardData({ fileId, forceRefresh });
+    const payload = await getDashboardData({ forceRefresh });
     return NextResponse.json(payload, {
       status: 200,
       headers: {

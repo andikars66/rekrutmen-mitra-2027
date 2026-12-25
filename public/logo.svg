@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B3D91" />
+      <stop offset="100%" stop-color="#00529B" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)" />
+  <!-- Ascending statistical bars (BPS tri-color inspired) -->
+  <rect x="13" y="34" width="9" height="17" rx="3" fill="#38BDF8" />
+  <rect x="27.5" y="25" width="9" height="26" rx="3" fill="#6CC24A" />
+  <rect x="42" y="15" width="9" height="36" rx="3" fill="#F58220" />
+  <!-- Crisp upward trend line & dot -->
+  <path d="M17.5 29L32 19.5L46.5 10.5" stroke="#FFFFFF" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" opacity="0.92" />
+  <circle cx="46.5" cy="10.5" r="2.75" fill="#FFFFFF" />
+</svg>

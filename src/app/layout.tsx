@@ -4,7 +4,12 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Dashboard Mitra Statistik 2027 — BPS Kab. Lombok Tengah',
   description:
-    'Monitoring real-time status undangan penerimaan Mitra Statistik 2027 Jalur Prestasi BPS Kabupaten Lombok Tengah dari Google Drive dan Google Sheets.',
+    'Monitoring penerimaan Mitra Statistik 2027 Jalur Prestasi BPS Kabupaten Lombok Tengah.',
+  icons: {
+    icon: '/icon.svg',
+    shortcut: '/icon.svg',
+    apple: '/logo.svg',
+  },
 };
 
 export default function RootLayout({

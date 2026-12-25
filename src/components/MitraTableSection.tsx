@@ -3,10 +3,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpDown,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   Info,
+  MessageCircle,
   RotateCcw,
   Search,
   Users,
@@ -54,6 +57,43 @@ function StatusBadge({ record }: { record: MitraRecord }) {
   );
 }
 
+function normalizeWhatsAppPhone(raw: string): string | null {
+  let digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length < 8) return null;
+
+  // Handle accidental double country code like "+62 628-7738-84858"
+  const doublePrefix = digits.match(/^6262(\d{8,})$/);
+  if (doublePrefix) {
+    digits = `62${doublePrefix[1]}`;
+  } else if (/^620(\d{8,})$/.test(digits)) {
+    digits = `62${digits.slice(3)}`;
+  } else if (digits.startsWith('0')) {
+    digits = `62${digits.slice(1)}`;
+  } else if (digits.startsWith('8')) {
+    digits = `62${digits}`;
+  }
+
+  return digits.length >= 10 ? digits : null;
+}
+
+function buildWhatsAppReminderMessage(batasRespon: string): string {
+  const cleanedBatas = String(batasRespon || '').trim();
+  const batasWaktu =
+    cleanedBatas && cleanedBatas !== '-'
+      ? cleanedBatas
+      : 'sesuai yang tertera pada undangan';
+
+  return `Kami informasikan bahwa Anda terpilih sebagai calon mitra statistik BPS Kabupaten Lombok Tengah untuk tahun 2027 dan diundang masuk ke database mitra 2027.
+
+Mohon segera melakukan terima undangan di laman sobat.bps.go.id (versi baru dari mitra.bps.go.id) dengan login menggunakan email yang terdaftar. Notifikasi undangan juga sudah dikirim ke email Anda sesuai yang terdaftar di website mitra — silakan cek email masuk/spam. Batas waktu penerimaan undangan adalah ${batasWaktu}.
+
+Panduan penerimaan undangan:
+•  Video: https://s.bps.go.id/Panduan-SOBAT2027
+•  PDF: https://s.bps.go.id/Buku-TerimaUndangan-SOBAT2027
+
+Terima kasih`;
+}
+
 function csvEscape(value: string | number): string {
   const str = String(value ?? '');
   if (/[",\r\n]/.test(str)) {
@@ -78,6 +118,27 @@ export function MitraTableSection({
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [pageSize, setPageSize] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopyReminder = async (rowKey: string, batasRespon: string) => {
+    const message = buildWhatsAppReminderMessage(batasRespon);
+    try {
+      await navigator.clipboard.writeText(message);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = message;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setCopiedId(rowKey);
+    window.setTimeout(() => {
+      setCopiedId((prev) => (prev === rowKey ? null : prev));
+    }, 2000);
+  };
 
   // Reset pagination whenever filters change
   useEffect(() => {
@@ -272,19 +333,13 @@ export function MitraTableSection({
   return (
     <section id="daftar-mitra" className="scroll-mt-24 space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <Users className="h-4 w-4 text-[#0B3D91]" />
-            <span>Daftar Mitra Jalur Prestasi</span>
-            <span className="inline-flex items-center rounded-full bg-slate-200/80 px-2 py-0.5 text-xs font-semibold text-slate-700 tabular-nums">
-              {filteredRecords.length.toLocaleString('id-ID')}
-            </span>
-          </h2>
-          <p className="text-xs text-slate-500">
-            Cari mitra berdasarkan nama, email, ID undangan, desa, atau no.
-            telepon; filter per kecamatan dan status undangan.
-          </p>
-        </div>
+        <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+          <Users className="h-4 w-4 text-[#0B3D91]" />
+          <span>Daftar Mitra Jalur Prestasi</span>
+          <span className="inline-flex items-center rounded-full bg-slate-200/80 px-2 py-0.5 text-xs font-semibold text-slate-700 tabular-nums">
+            {filteredRecords.length.toLocaleString('id-ID')}
+          </span>
+        </h2>
 
         <div className="flex items-center gap-2">
           {hasActiveFilter && (
@@ -423,7 +478,6 @@ export function MitraTableSection({
                     ? 'bg-slate-700 text-white shadow-sm'
                     : 'bg-white text-slate-500 ring-1 ring-inset ring-dashed ring-slate-300 hover:bg-slate-100 hover:text-slate-800'
                 }`}
-                title="Baris ini dikecualikan dari Total Undangan Terkirim"
               >
                 <span>Dibatalkan Satker</span>
                 <span
@@ -456,16 +510,16 @@ export function MitraTableSection({
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="w-12 px-4 py-3 text-center">
+                <th className="w-11 px-3 py-3 text-center">
                   <button
                     type="button"
                     onClick={() => handleSort('no')}
-                    className="inline-flex items-center gap-1 hover:text-slate-800 cursor-pointer"
+                    className="inline-flex items-center gap-0.5 hover:text-slate-800 cursor-pointer"
                   >
                     No <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="px-3 py-3 min-w-[230px]">
+                <th className="px-2.5 py-3 min-w-[200px]">
                   <button
                     type="button"
                     onClick={() => handleSort('namaLengkap')}
@@ -474,7 +528,7 @@ export function MitraTableSection({
                     Nama Mitra & Email <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="px-3 py-3 min-w-[150px]">
+                <th className="px-2.5 py-3 min-w-[130px]">
                   <button
                     type="button"
                     onClick={() => handleSort('kecamatan')}
@@ -483,18 +537,18 @@ export function MitraTableSection({
                     Kecamatan <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="px-3 py-3 min-w-[130px]">No. Telepon</th>
-                <th className="px-3 py-3 min-w-[135px]">Formasi</th>
-                <th className="px-3 py-3 min-w-[165px]">
+                <th className="px-2.5 py-3 min-w-[115px]">No. Telepon</th>
+                <th className="px-2.5 py-3 min-w-[110px]">Formasi</th>
+                <th className="px-2.5 py-3 min-w-[140px]">
                   <button
                     type="button"
                     onClick={() => handleSort('statusRaw')}
                     className="inline-flex items-center gap-1 hover:text-slate-800 cursor-pointer"
                   >
-                    Status Undangan <ArrowUpDown className="h-3 w-3" />
+                    Status <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="px-3 py-3 min-w-[135px]">
+                <th className="px-2.5 py-3 min-w-[118px]">
                   <button
                     type="button"
                     onClick={() => handleSort('batasRespon')}
@@ -503,21 +557,22 @@ export function MitraTableSection({
                     Batas Respon <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="px-4 py-3 min-w-[135px]">
+                <th className="px-2.5 py-3 min-w-[118px]">
                   <button
                     type="button"
                     onClick={() => handleSort('waktuKeputusan')}
                     className="inline-flex items-center gap-1 hover:text-slate-800 cursor-pointer"
                   >
-                    Waktu Keputusan <ArrowUpDown className="h-3 w-3" />
+                    Keputusan <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
+                <th className="px-3 py-3 text-center min-w-[104px]">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {paginatedRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center">
+                  <td colSpan={9} className="px-4 py-12 text-center">
                     <div className="mx-auto max-w-sm space-y-2">
                       <p className="text-sm font-semibold text-slate-700">
                         Tidak ada mitra yang sesuai filter
@@ -540,69 +595,121 @@ export function MitraTableSection({
                   </td>
                 </tr>
               ) : (
-                paginatedRecords.map((rec) => (
-                  <tr
-                    key={`${rec.idUndangan}-${rec.no}`}
-                    className="transition hover:bg-slate-50/90"
-                  >
-                    <td className="px-4 py-3 text-center font-mono text-[11px] text-slate-500 tabular-nums">
-                      {rec.no}
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="font-semibold text-slate-900">
-                        {rec.namaLengkap || '-'}
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
-                        <span className="font-mono">{rec.email || '-'}</span>
-                        {rec.idUndangan && (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.2 font-mono text-[10px] text-slate-600">
-                            ID {rec.idUndangan}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="flex items-center gap-1.5 font-semibold text-slate-800">
-                        <span>{rec.kecamatan}</span>
-                        {rec.kecamatanSource === 'eligible' && (
-                          <span
-                            className="inline-block h-1.5 w-1.5 rounded-full bg-[#00529B]"
-                            title="Kecamatan dicocokkan dari sheet Eligible berdasarkan email"
-                          />
-                        )}
-                      </div>
-                      {rec.desaKelurahan && rec.desaKelurahan !== '-' && (
-                        <div className="mt-0.5 text-[11px] text-slate-500 capitalize">
-                          {rec.desaKelurahan.toLowerCase()}
+                paginatedRecords.map((rec) => {
+                  const rowKey = `${rec.idUndangan}-${rec.no}`;
+                  const waPhone =
+                    rec.statusCategory === 'menunggu'
+                      ? normalizeWhatsAppPhone(rec.noTelepon)
+                      : null;
+                  const waHref = waPhone
+                    ? `https://wa.me/${waPhone}?text=${encodeURIComponent(
+                        buildWhatsAppReminderMessage(rec.batasRespon)
+                      )}`
+                    : null;
+
+                  return (
+                    <tr
+                      key={rowKey}
+                      className="transition hover:bg-slate-50/90"
+                    >
+                      <td className="px-3 py-3 text-center font-mono text-[11px] text-slate-500 tabular-nums">
+                        {rec.no}
+                      </td>
+                      <td className="px-2.5 py-3">
+                        <div className="font-semibold text-slate-900">
+                          {rec.namaLengkap || '-'}
                         </div>
-                      )}
-                    </td>
-                    <td className="px-3 py-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
-                      {rec.noTelepon || '-'}
-                    </td>
-                    <td className="px-3 py-3 text-[11px] text-slate-600">
-                      <span className="inline-block rounded bg-slate-100 px-2 py-0.5 font-medium">
-                        {rec.formasiPosisi.replace(/^mitra-/i, '') || '-'}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3">
-                      <StatusBadge record={rec} />
-                      {selectedStatus === 'dibatalkan' &&
-                        rec.keteranganAlasan &&
-                        rec.keteranganAlasan !== '-' && (
-                          <p className="mt-1 max-w-[240px] text-[10px] leading-snug text-slate-500">
-                            {rec.keteranganAlasan}
-                          </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+                          <span className="font-mono">{rec.email || '-'}</span>
+                          {rec.idUndangan && (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.2 font-mono text-[10px] text-slate-600">
+                              ID {rec.idUndangan}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-2.5 py-3">
+                        <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+                          <span>{rec.kecamatan}</span>
+                          {rec.kecamatanSource === 'eligible' && (
+                            <span
+                              className="inline-block h-1.5 w-1.5 rounded-full bg-[#00529B]"
+                              title="Kecamatan dicocokkan dari sheet Eligible berdasarkan email"
+                            />
+                          )}
+                        </div>
+                        {rec.desaKelurahan && rec.desaKelurahan !== '-' && (
+                          <div className="mt-0.5 text-[11px] text-slate-500 capitalize">
+                            {rec.desaKelurahan.toLowerCase()}
+                          </div>
                         )}
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap text-[11px] text-slate-600 tabular-nums">
-                      {rec.batasRespon || '-'}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-[11px] text-slate-600 tabular-nums">
-                      {rec.waktuKeputusan || '-'}
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="px-2.5 py-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                        {rec.noTelepon || '-'}
+                      </td>
+                      <td className="px-2.5 py-3 text-[11px] text-slate-600">
+                        <span className="inline-block rounded bg-slate-100 px-2 py-0.5 font-medium">
+                          {rec.formasiPosisi.replace(/^mitra-/i, '') || '-'}
+                        </span>
+                      </td>
+                      <td className="px-2.5 py-3">
+                        <StatusBadge record={rec} />
+                        {selectedStatus === 'dibatalkan' &&
+                          rec.keteranganAlasan &&
+                          rec.keteranganAlasan !== '-' && (
+                            <p className="mt-1 max-w-[220px] text-[10px] leading-snug text-slate-500">
+                              {rec.keteranganAlasan}
+                            </p>
+                          )}
+                      </td>
+                      <td className="px-2.5 py-3 whitespace-nowrap text-[11px] text-slate-600 tabular-nums">
+                        {rec.batasRespon || '-'}
+                      </td>
+                      <td className="px-2.5 py-3 whitespace-nowrap text-[11px] text-slate-600 tabular-nums">
+                        {rec.waktuKeputusan || '-'}
+                      </td>
+                      <td className="px-3 py-3 text-center whitespace-nowrap">
+                        {rec.statusCategory === 'menunggu' ? (
+                          waHref ? (
+                            <a
+                              href={waHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-[#15803D] focus:outline-none focus:ring-2 focus:ring-green-500/40"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              <span>WhatsApp</span>
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopyReminder(rowKey, rec.batasRespon)
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 cursor-pointer"
+                            >
+                              {copiedId === rowKey ? (
+                                <>
+                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                  <span className="text-emerald-700">
+                                    Tersalin
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3.5 w-3.5" />
+                                  <span>Salin Pesan</span>
+                                </>
+                              )}
+                            </button>
+                          )
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

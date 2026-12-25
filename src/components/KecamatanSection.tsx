@@ -1,13 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import {
-  AlertCircle,
-  ArrowUpDown,
-  Filter,
-  MapPin,
-  X,
-} from 'lucide-react';
+import { ArrowUpDown, Filter, MapPin, X } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -25,6 +19,7 @@ interface KecamatanSectionProps {
   targetKuota: number;
   selectedKecamatan: string;
   onSelectKecamatan: (kecamatan: string) => void;
+  onClearKecamatan?: () => void;
 }
 
 type SortKey =
@@ -53,11 +48,11 @@ function KecamatanTooltip({ active, payload }: CustomTooltipProps) {
       </div>
       <div className="space-y-1 text-slate-600 tabular-nums">
         <div className="flex justify-between gap-4">
-          <span>Kuota Mitra 2027</span>
+          <span>Kuota</span>
           <strong className="text-slate-900">{row.kuota}</strong>
         </div>
         <div className="flex justify-between gap-4">
-          <span>Undangan Terkirim</span>
+          <span>Terkirim</span>
           <strong className="text-slate-900">
             {row.terkirim} ({row.persenTerkirim}%)
           </strong>
@@ -91,7 +86,7 @@ function KecamatanTooltip({ active, payload }: CustomTooltipProps) {
           <strong className="text-slate-700">{row.belumTerkirim}</strong>
         </div>
         <div className="mt-1.5 border-t border-slate-100 pt-1.5 flex justify-between gap-4">
-          <span>Sisa Target Diterima</span>
+          <span>Sisa Target</span>
           <strong className="text-[#0B3D91]">{row.sisaTarget}</strong>
         </div>
       </div>
@@ -104,9 +99,10 @@ export function KecamatanSection({
   targetKuota,
   selectedKecamatan,
   onSelectKecamatan,
+  onClearKecamatan,
 }: KecamatanSectionProps) {
-  const [sortKey, setSortKey] = useState<SortKey>('persenDiterima');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [sortKey, setSortKey] = useState<SortKey>('kecamatan');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -138,7 +134,8 @@ export function KecamatanSection({
   }, [stats, sortKey, sortDir]);
 
   const chartData = useMemo(
-    () => [...stats].sort((a, b) => b.persenDiterima - a.persenDiterima),
+    () =>
+      [...stats].sort((a, b) => a.kecamatan.localeCompare(b.kecamatan, 'id-ID')),
     [stats]
   );
 
@@ -151,9 +148,6 @@ export function KecamatanSection({
         menunggu: acc.menunggu + s.menunggu,
         ditolak: acc.ditolak + s.ditolak,
         sisaTarget: acc.sisaTarget + s.sisaTarget,
-        belumTerkirim: acc.belumTerkirim + s.belumTerkirim,
-        penuhKirim: acc.penuhKirim + (s.kuota > 0 && s.terkirim >= s.kuota ? 1 : 0),
-        belumAdaKirim: acc.belumAdaKirim + (s.kuota > 0 && s.terkirim === 0 ? 1 : 0),
       }),
       {
         kuota: 0,
@@ -162,9 +156,6 @@ export function KecamatanSection({
         menunggu: 0,
         ditolak: 0,
         sisaTarget: 0,
-        belumTerkirim: 0,
-        penuhKirim: 0,
-        belumAdaKirim: 0,
       }
     );
   }, [stats]);
@@ -172,62 +163,36 @@ export function KecamatanSection({
   const totalPctDiterima =
     targetKuota > 0 ? ((totals.diterima / targetKuota) * 100).toFixed(1) : '0.0';
 
-  const toggleKecamatan = (kec: string) => {
-    onSelectKecamatan(selectedKecamatan === kec ? '' : kec);
-  };
-
   return (
-    <section className="space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <MapPin className="h-4 w-4 text-[#0B3D91]" />
-            <span>Rekap & Kuota per Kecamatan ({stats.length} Kecamatan)</span>
-          </h2>
-          <p className="text-xs text-slate-500">
-            Kecamatan dicocokkan berdasarkan email dari sheet{' '}
-            <span className="font-semibold text-slate-700">Eligible</span>; kuota
-            dari sheet <span className="font-semibold text-slate-700">Kuota Kecamatan</span>{' '}
-            (klik batang/baris untuk memfilter tabel mitra).
-          </p>
-        </div>
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm sm:text-base font-bold text-slate-900">
+          <MapPin className="h-4 w-4 text-[#0B3D91]" />
+          <span>Rekap per Kecamatan</span>
+        </h2>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20 tabular-nums">
-            {totals.penuhKirim}/{stats.length} kecamatan terkirim penuh
-          </span>
-          {totals.belumAdaKirim > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20 tabular-nums">
-              <AlertCircle className="h-3.5 w-3.5" />
-              {totals.belumAdaKirim} belum terkirim
-            </span>
-          )}
-          {selectedKecamatan && (
-            <button
-              type="button"
-              onClick={() => onSelectKecamatan('')}
-              className="inline-flex items-center gap-1 rounded-full bg-[#0B3D91] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#00529B] cursor-pointer"
-            >
-              <Filter className="h-3 w-3" />
-              <span>{selectedKecamatan}</span>
-              <X className="h-3 w-3" />
-            </button>
-          )}
-        </div>
+        {selectedKecamatan && (
+          <button
+            type="button"
+            onClick={() =>
+              onClearKecamatan ? onClearKecamatan() : onSelectKecamatan('')
+            }
+            className="inline-flex items-center gap-1 rounded-full bg-[#0B3D91] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#00529B] cursor-pointer"
+          >
+            <Filter className="h-3 w-3" />
+            <span>{selectedKecamatan}</span>
+            <X className="h-3 w-3" />
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Stacked Horizontal Bar Chart */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm xl:col-span-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-800">
-              Distribusi Status vs Kuota
-            </h3>
-            <span className="text-[11px] text-slate-500">
-              Urut % diterima tertinggi
-            </span>
-          </div>
-          <div className="h-[440px] w-full">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm xl:col-span-5">
+          <h3 className="mb-2.5 text-sm font-semibold text-slate-800">
+            Distribusi per Kecamatan
+          </h3>
+          <div className="h-[430px] w-full">
             {mounted ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -272,7 +237,7 @@ export function KecamatanSection({
                     className="cursor-pointer"
                     onClick={(data) => {
                       if (data && data.kecamatan) {
-                        toggleKecamatan(String(data.kecamatan));
+                        onSelectKecamatan(String(data.kecamatan));
                       }
                     }}
                   />
@@ -284,7 +249,7 @@ export function KecamatanSection({
                     className="cursor-pointer"
                     onClick={(data) => {
                       if (data && data.kecamatan) {
-                        toggleKecamatan(String(data.kecamatan));
+                        onSelectKecamatan(String(data.kecamatan));
                       }
                     }}
                   />
@@ -296,7 +261,7 @@ export function KecamatanSection({
                     className="cursor-pointer"
                     onClick={(data) => {
                       if (data && data.kecamatan) {
-                        toggleKecamatan(String(data.kecamatan));
+                        onSelectKecamatan(String(data.kecamatan));
                       }
                     }}
                   />
@@ -309,7 +274,7 @@ export function KecamatanSection({
                     className="cursor-pointer"
                     onClick={(data) => {
                       if (data && data.kecamatan) {
-                        toggleKecamatan(String(data.kecamatan));
+                        onSelectKecamatan(String(data.kecamatan));
                       }
                     }}
                   />
@@ -323,13 +288,10 @@ export function KecamatanSection({
 
         {/* Sortable Table */}
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-7 overflow-hidden flex flex-col">
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3.5 sm:px-5">
+          <div className="border-b border-slate-100 px-4 py-3">
             <h3 className="text-sm font-semibold text-slate-800">
-              Tabel Rekapitulasi Kecamatan
+              Rekapitulasi Kecamatan
             </h3>
-            <span className="text-[11px] text-slate-500">
-              Klik header untuk urutkan
-            </span>
           </div>
           <div className="overflow-x-auto flex-1">
             <table className="w-full text-left text-xs">
@@ -413,11 +375,10 @@ export function KecamatanSection({
                 {sortedStats.map((row) => {
                   const isSelected = selectedKecamatan === row.kecamatan;
                   const isZeroSent = row.kuota > 0 && row.terkirim === 0;
-                  const hasGap = row.belumTerkirim > 0;
                   return (
                     <tr
                       key={row.kecamatanKey}
-                      onClick={() => toggleKecamatan(row.kecamatan)}
+                      onClick={() => onSelectKecamatan(row.kecamatan)}
                       className={`transition cursor-pointer ${
                         isSelected
                           ? 'bg-blue-50/80'
@@ -432,14 +393,6 @@ export function KecamatanSection({
                           {isZeroSent && (
                             <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold text-amber-800">
                               Belum
-                            </span>
-                          )}
-                          {!isZeroSent && hasGap && (
-                            <span
-                              className="rounded bg-slate-100 px-1 py-0.5 text-[9px] font-medium text-slate-600"
-                              title={`Masih ada ${row.belumTerkirim} kuota belum dikirim undangan`}
-                            >
-                              -{row.belumTerkirim}
                             </span>
                           )}
                         </div>
