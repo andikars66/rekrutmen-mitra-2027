@@ -6,6 +6,7 @@ export const SPREADSHEET_ID =
 
 export const ELIGIBLE_GID = process.env.ELIGIBLE_GID || '978276860';
 export const KUOTA_GID = process.env.KUOTA_GID || '1157197059';
+export const DATABASE_MITRA_GID = process.env.DATABASE_MITRA_GID || '0';
 
 export const DEFAULT_TARGET_KUOTA = 465;
 export const CACHE_TTL_MS = 60_000;

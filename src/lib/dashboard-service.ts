@@ -7,6 +7,7 @@ import {
 import { downloadDriveFile, listDriveExcelFiles } from './drive';
 import { parseInvitationWorkbook, type ParsedFileResult } from './excel';
 import {
+  fetchDatabaseMitraContacts,
   fetchEligibleMap,
   fetchKuotaKecamatan,
   type EligibleData,
@@ -23,6 +24,7 @@ interface MetadataCache {
   files: DriveFileEntry[];
   eligible: EligibleData;
   kuota: KuotaData;
+  contacts: Map<string, string>;
 }
 
 let metadataCache: MetadataCache | null = null;
@@ -66,10 +68,11 @@ async function getMetadata(forceRefresh: boolean): Promise<MetadataCache> {
     return metadataCache;
   }
 
-  const [files, eligible, kuota] = await Promise.all([
+  const [files, eligible, kuota, contacts] = await Promise.all([
     listDriveExcelFiles(DRIVE_FOLDER_ID),
     fetchEligibleMap(),
     fetchKuotaKecamatan(),
+    fetchDatabaseMitraContacts().catch(() => new Map<string, string>()),
   ]);
 
   if (files.length === 0) {
@@ -87,6 +90,7 @@ async function getMetadata(forceRefresh: boolean): Promise<MetadataCache> {
     files,
     eligible,
     kuota,
+    contacts,
   };
   return metadataCache;
 }
@@ -94,6 +98,7 @@ async function getMetadata(forceRefresh: boolean): Promise<MetadataCache> {
 async function getParsedFile(
   file: DriveFileEntry,
   eligible: EligibleData,
+  contacts: Map<string, string>,
   forceRefresh: boolean
 ): Promise<ParsedFileResult> {
   if (!forceRefresh) {
@@ -106,7 +111,8 @@ async function getParsedFile(
     buffer,
     file,
     lastModifiedIso,
-    eligible.emailMap
+    eligible.emailMap,
+    contacts
   );
   parsedFileCache.set(file.id, parsed);
   return parsed;
@@ -117,13 +123,18 @@ export async function getDashboardData(options?: {
 }): Promise<DashboardPayload> {
   const forceRefresh = Boolean(options?.forceRefresh);
 
-  const { files, eligible, kuota } = await getMetadata(forceRefresh);
+  const { files, eligible, kuota, contacts } = await getMetadata(forceRefresh);
 
   const latestFile = files[0];
   const isLatestSnapshot = true;
 
   // Always download & parse only the latest Excel file from Drive
-  const activeParsed = await getParsedFile(latestFile, eligible, forceRefresh);
+  const activeParsed = await getParsedFile(
+    latestFile,
+    eligible,
+    contacts,
+    forceRefresh
+  );
   const activeSummary = activeParsed.summary;
 
   // Build per-kecamatan statistics anchored on Kuota Kecamatan (12 kecamatans)

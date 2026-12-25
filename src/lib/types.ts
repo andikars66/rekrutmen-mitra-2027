@@ -19,6 +19,7 @@ export interface MitraRecord {
   namaLengkap: string;
   email: string;
   noTelepon: string;
+  waPhone: string | null;
   jenisKelamin: string;
   kecamatan: string;
   kecamatanKey: string;

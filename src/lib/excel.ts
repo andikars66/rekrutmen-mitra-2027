@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { formatWhatsAppDisplay, normalizeWhatsAppPhone } from './phone';
 import type { EligibleEntry } from './sheets';
 import { normalizeKecamatanKey, toTitleCaseKecamatan } from './sheets';
 import type {
@@ -91,7 +92,8 @@ export function parseInvitationWorkbook(
   buffer: Buffer,
   file: DriveFileEntry,
   lastModifiedIso: string | null,
-  eligibleMap: Map<string, EligibleEntry>
+  eligibleMap: Map<string, EligibleEntry>,
+  contactMap?: Map<string, string>
 ): ParsedFileResult {
   const workbook = XLSX.read(buffer, { type: 'buffer' });
   const firstSheetName = workbook.SheetNames[0];
@@ -204,12 +206,21 @@ export function parseInvitationWorkbook(
     const noStr = colNo !== -1 ? cellToString(r[colNo]) : '';
     const parsedNo = Number.parseInt(noStr, 10);
 
+    const excelPhoneRaw = colTelepon !== -1 ? cellToString(r[colTelepon]) : '';
+    const rawPhone =
+      excelPhoneRaw && excelPhoneRaw !== '-'
+        ? excelPhoneRaw
+        : contactMap?.get(normalizedEmail) || '';
+    const waPhone = normalizeWhatsAppPhone(rawPhone);
+    const noTelepon = formatWhatsAppDisplay(waPhone, rawPhone);
+
     const record: MitraRecord = {
       no: Number.isFinite(parsedNo) ? parsedNo : records.length + cancelledRecords.length + 1,
       idUndangan: colId !== -1 ? cellToString(r[colId]) : '',
       namaLengkap,
       email,
-      noTelepon: colTelepon !== -1 ? cellToString(r[colTelepon]) : '-',
+      noTelepon,
+      waPhone,
       jenisKelamin: colJk !== -1 ? cellToString(r[colJk]) : '-',
       kecamatan,
       kecamatanKey,

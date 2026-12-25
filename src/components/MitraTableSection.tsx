@@ -15,6 +15,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { buildWhatsAppUrl, normalizeWhatsAppPhone } from '@/lib/phone';
 import type { MitraRecord } from '@/lib/types';
 
 interface MitraTableSectionProps {
@@ -57,25 +58,6 @@ function StatusBadge({ record }: { record: MitraRecord }) {
   );
 }
 
-function normalizeWhatsAppPhone(raw: string): string | null {
-  let digits = String(raw || '').replace(/\D/g, '');
-  if (digits.length < 8) return null;
-
-  // Handle accidental double country code like "+62 628-7738-84858"
-  const doublePrefix = digits.match(/^6262(\d{8,})$/);
-  if (doublePrefix) {
-    digits = `62${doublePrefix[1]}`;
-  } else if (/^620(\d{8,})$/.test(digits)) {
-    digits = `62${digits.slice(3)}`;
-  } else if (digits.startsWith('0')) {
-    digits = `62${digits.slice(1)}`;
-  } else if (digits.startsWith('8')) {
-    digits = `62${digits}`;
-  }
-
-  return digits.length >= 10 ? digits : null;
-}
-
 function buildWhatsAppReminderMessage(batasRespon: string): string {
   const cleanedBatas = String(batasRespon || '').trim();
   const batasWaktu =
@@ -83,7 +65,9 @@ function buildWhatsAppReminderMessage(batasRespon: string): string {
       ? cleanedBatas
       : 'sesuai yang tertera pada undangan';
 
-  return `Kami informasikan bahwa Anda terpilih sebagai calon mitra statistik BPS Kabupaten Lombok Tengah untuk tahun 2027 dan diundang masuk ke database mitra 2027.
+  return `Assalamualaikum
+
+Kami informasikan bahwa Anda terpilih sebagai calon mitra statistik BPS Kabupaten Lombok Tengah untuk tahun 2027 dan diundang masuk ke database mitra 2027.
 
 Mohon segera melakukan terima undangan di laman sobat.bps.go.id (versi baru dari mitra.bps.go.id) dengan login menggunakan email yang terdaftar. Notifikasi undangan juga sudah dikirim ke email Anda sesuai yang terdaftar di website mitra — silakan cek email masuk/spam. Batas waktu penerimaan undangan adalah ${batasWaktu}.
 
@@ -599,12 +583,13 @@ export function MitraTableSection({
                   const rowKey = `${rec.idUndangan}-${rec.no}`;
                   const waPhone =
                     rec.statusCategory === 'menunggu'
-                      ? normalizeWhatsAppPhone(rec.noTelepon)
+                      ? rec.waPhone || normalizeWhatsAppPhone(rec.noTelepon)
                       : null;
                   const waHref = waPhone
-                    ? `https://wa.me/${waPhone}?text=${encodeURIComponent(
+                    ? buildWhatsAppUrl(
+                        waPhone,
                         buildWhatsAppReminderMessage(rec.batasRespon)
-                      )}`
+                      )
                     : null;
 
                   return (

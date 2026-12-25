@@ -1,5 +1,6 @@
 import Papa from 'papaparse';
 import {
+  DATABASE_MITRA_GID,
   DEFAULT_TARGET_KUOTA,
   ELIGIBLE_GID,
   HTTP_USER_AGENT,
@@ -170,4 +171,35 @@ export async function fetchKuotaKecamatan(): Promise<KuotaData> {
     items,
     targetKuota: sumKuota > 0 ? sumKuota : DEFAULT_TARGET_KUOTA,
   };
+}
+
+export async function fetchDatabaseMitraContacts(): Promise<Map<string, string>> {
+  const csvText = await fetchSheetCsv(DATABASE_MITRA_GID, 'Database Mitra');
+  const parsed = Papa.parse<Record<string, string>>(csvText, {
+    header: true,
+    skipEmptyLines: true,
+    transformHeader: (h) => h.trim(),
+  });
+
+  const fields = parsed.meta.fields || [];
+  const emailCol =
+    fields.find((f) => f.toLowerCase() === 'email') ||
+    fields.find((f) => f.toLowerCase().includes('email'));
+  const contactCol =
+    fields.find((f) => f.toLowerCase() === 'contact') ||
+    fields.find((f) => /contact|telepon|no\.?\s*hp|whatsapp|wa/i.test(f));
+
+  const contactMap = new Map<string, string>();
+  if (!emailCol || !contactCol) {
+    return contactMap;
+  }
+
+  for (const row of parsed.data) {
+    const email = (row[emailCol] || '').trim().toLowerCase();
+    const contact = (row[contactCol] || '').trim();
+    if (!email || !contact || contact === '-') continue;
+    contactMap.set(email, contact);
+  }
+
+  return contactMap;
 }
