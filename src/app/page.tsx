@@ -3,6 +3,7 @@ import { getDashboardData } from '@/lib/dashboard-service';
 import type { DashboardPayload } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 export default async function HomePage() {
   let initialData: DashboardPayload | null = null;

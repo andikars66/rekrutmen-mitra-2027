@@ -3,6 +3,7 @@ import { getDashboardData } from '@/lib/dashboard-service';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const maxDuration = 30;
 
 export async function GET(request: NextRequest) {
   try {
