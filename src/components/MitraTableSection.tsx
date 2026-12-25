@@ -59,7 +59,10 @@ function StatusBadge({ record }: { record: MitraRecord }) {
 }
 
 function buildWhatsAppReminderMessage(
-  record: Pick<MitraRecord, 'namaLengkap' | 'kecamatan' | 'batasRespon'>
+  record: Pick<
+    MitraRecord,
+    'namaLengkap' | 'kecamatan' | 'email' | 'batasRespon'
+  >
 ): string {
   const cleanedBatas = String(record.batasRespon || '').trim();
   const batasWaktu =
@@ -90,11 +93,17 @@ function buildWhatsAppReminderMessage(
     greeting = `Assalamualaikum (${kecamatanLabel})`;
   }
 
+  const cleanedEmail = String(record.email || '').trim();
+  const loginEmailText =
+    cleanedEmail && cleanedEmail !== '-'
+      ? `login menggunakan email ${cleanedEmail}`
+      : 'login menggunakan email yang terdaftar';
+
   return `${greeting}
 
 Kami informasikan bahwa Anda terpilih sebagai calon mitra statistik BPS Kabupaten Lombok Tengah untuk tahun 2027 dan diundang masuk ke database mitra 2027.
 
-Mohon segera melakukan terima undangan di laman sobat.bps.go.id (versi baru dari mitra.bps.go.id) dengan login menggunakan email yang terdaftar. Notifikasi undangan juga sudah dikirim ke email Anda sesuai yang terdaftar di website mitra — silakan cek email masuk/spam. Batas waktu penerimaan undangan adalah ${batasWaktu}.
+Mohon segera melakukan terima undangan di laman sobat.bps.go.id (versi baru dari mitra.bps.go.id) dengan ${loginEmailText}. Notifikasi undangan juga sudah dikirim ke email Anda sesuai yang terdaftar di website mitra — silakan cek email masuk/spam. Batas waktu penerimaan undangan adalah ${batasWaktu}.
 
 Panduan penerimaan undangan:
 •  Video: https://s.bps.go.id/Panduan-SOBAT2027
