@@ -58,14 +58,39 @@ function StatusBadge({ record }: { record: MitraRecord }) {
   );
 }
 
-function buildWhatsAppReminderMessage(batasRespon: string): string {
-  const cleanedBatas = String(batasRespon || '').trim();
+function buildWhatsAppReminderMessage(
+  record: Pick<MitraRecord, 'namaLengkap' | 'kecamatan' | 'batasRespon'>
+): string {
+  const cleanedBatas = String(record.batasRespon || '').trim();
   const batasWaktu =
     cleanedBatas && cleanedBatas !== '-'
       ? cleanedBatas
       : 'sesuai yang tertera pada undangan';
 
-  return `Assalamualaikum
+  const cleanedNama = String(record.namaLengkap || '').trim();
+  const nama = cleanedNama && cleanedNama !== '-' ? cleanedNama : '';
+
+  const cleanedKecamatan = String(record.kecamatan || '').trim();
+  const hasValidKecamatan =
+    Boolean(cleanedKecamatan) &&
+    cleanedKecamatan !== '-' &&
+    cleanedKecamatan.toLowerCase() !== 'tidak diketahui';
+  const kecamatanLabel = hasValidKecamatan
+    ? /^kec(\.|amatan)\b/i.test(cleanedKecamatan)
+      ? cleanedKecamatan
+      : `Kecamatan ${cleanedKecamatan}`
+    : '';
+
+  let greeting = 'Assalamualaikum';
+  if (nama && kecamatanLabel) {
+    greeting = `Assalamualaikum, ${nama} (${kecamatanLabel})`;
+  } else if (nama) {
+    greeting = `Assalamualaikum, ${nama}`;
+  } else if (kecamatanLabel) {
+    greeting = `Assalamualaikum (${kecamatanLabel})`;
+  }
+
+  return `${greeting}
 
 Kami informasikan bahwa Anda terpilih sebagai calon mitra statistik BPS Kabupaten Lombok Tengah untuk tahun 2027 dan diundang masuk ke database mitra 2027.
 
@@ -104,8 +129,8 @@ export function MitraTableSection({
   const [currentPage, setCurrentPage] = useState(1);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const handleCopyReminder = async (rowKey: string, batasRespon: string) => {
-    const message = buildWhatsAppReminderMessage(batasRespon);
+  const handleCopyReminder = async (rowKey: string, record: MitraRecord) => {
+    const message = buildWhatsAppReminderMessage(record);
     try {
       await navigator.clipboard.writeText(message);
     } catch {
@@ -588,7 +613,7 @@ export function MitraTableSection({
                   const waHref = waPhone
                     ? buildWhatsAppUrl(
                         waPhone,
-                        buildWhatsAppReminderMessage(rec.batasRespon)
+                        buildWhatsAppReminderMessage(rec)
                       )
                     : null;
 
@@ -669,7 +694,7 @@ export function MitraTableSection({
                             <button
                               type="button"
                               onClick={() =>
-                                handleCopyReminder(rowKey, rec.batasRespon)
+                                handleCopyReminder(rowKey, rec)
                               }
                               className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 cursor-pointer"
                             >
